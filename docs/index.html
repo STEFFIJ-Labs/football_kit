@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>football-kit | Interactive Pitch Coordinate Explorer (105 × 68 m)</title>
+  <style>
+    :root {
+      --bg-page: #121212;
+      --bg-card: #1b1b1b;
+      --bg-panel: #151515;
+      --border-subtle: #2c2c2c;
+      --text-main: #f2f2f2;
+      --text-muted: #a3a3a3;
+      --accent: #3b82f6;
+      --pitch-dark: #162e1c;
+      --pitch-light: #1b3622;
+      --pitch-line: rgba(255, 255, 255, 0.78);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      justify-content: center;
+      padding: 24px 16px;
+      line-height: 1.45;
+    }
+
+    .container {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      max-width: 820px;
+      width: 100%;
+      padding: 24px;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 0.92rem;
+      margin-bottom: 18px;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin-bottom: 16px;
+    }
+
+    .metric-label {
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      margin-bottom: 2px;
+    }
+
+    .metric-value {
+      font-size: 1.25rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .zone-value {
+      font-size: 0.98rem;
+      font-weight: 500;
+      padding-top: 4px;
+    }
+
+    .canvas-wrapper {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .providers-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .provider-box {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .provider-title {
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      margin-bottom: 2px;
+    }
+
+    .provider-coords {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.88rem;
+      color: var(--text-main);
+    }
+
+    .presets-title {
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      margin-bottom: 10px;
+    }
+
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button.preset-btn {
+      background-color: var(--bg-panel);
+      color: var(--text-main);
+      border: 1px solid var(--border-subtle);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 0.84rem;
+      cursor: pointer;
+      transition: border-color 0.15s, background-color 0.15s;
+    }
+
+    button.preset-btn:hover {
+      border-color: var(--accent);
+      background-color: #202631;
+    }
+
+    @media (max-width: 640px) {
+      .metrics-grid {
+        grid-template-columns: 1fr;
+      }
+      .providers-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Pitch Coordinates (105 &times; 68 m)</h1>
+    <p class="subtitle">
+      Origin (0.0; 0.0) at top-left corner. Click or drag anywhere on the pitch to inspect coordinates.
+    </p>
+
+    <div class="metrics-grid">
+      <div>
+        <div class="metric-label">X-Axis (Length: 0 &rarr; 105 m)</div>
+        <div class="metric-value" id="val-x">52.5 m</div>
+      </div>
+      <div>
+        <div class="metric-label">Y-Axis (Width: 0 &rarr; 68 m)</div>
+        <div class="metric-value" id="val-y">34.0 m</div>
+      </div>
+      <div>
+        <div class="metric-label">Pitch Zone</div>
+        <div class="zone-value" id="val-zone">Center spot</div>
+      </div>
+    </div>
+
+    <div class="canvas-wrapper">
+      <canvas id="pitch-canvas" width="760" height="510"></canvas>
+    </div>
+
+    <div class="providers-grid">
+      <div class="provider-box">
+        <div class="provider-title">StatsBomb (120 &times; 80 yd)</div>
+        <div class="provider-coords" id="conv-sb">(60.0, 40.0)</div>
+      </div>
+      <div class="provider-box">
+        <div class="provider-title">Wyscout (100 &times; 100 %)</div>
+        <div class="provider-coords" id="conv-wy">(50.0, 50.0)</div>
+      </div>
+      <div class="provider-box">
+        <div class="provider-title">Metrica (0..1 &times; 0..1)</div>
+        <div class="provider-coords" id="conv-mt">(0.500, 0.500)</div>
+      </div>
+      <div class="provider-box">
+        <div class="provider-title">Center Origin (m)</div>
+        <div class="provider-coords" id="conv-center">(0.0, 0.0)</div>
+      </div>
+    </div>
+
+    <div class="presets-title">Reference pitch landmarks</div>
+    <div class="presets">
+      <button class="preset-btn" data-x="0" data-y="0">Origin (0, 0)</button>
+      <button class="preset-btn" data-x="0" data-y="68">Bottom-left (0, 68)</button>
+      <button class="preset-btn" data-x="11" data-y="34">Def. penalty (11, 34)</button>
+      <button class="preset-btn" data-x="52.5" data-y="34">Center spot (52.5, 34)</button>
+      <button class="preset-btn" data-x="94" data-y="34">Att. penalty (94, 34)</button>
+      <button class="preset-btn" data-x="105" data-y="0">Top-right (105, 0)</button>
+      <button class="preset-btn" data-x="105" data-y="68">Bottom-right (105, 68)</button>
+    </div>
+  </div>
+
+  <script>
+    const PITCH_LENGTH = 105.0;
+    const PITCH_WIDTH = 68.0;
+
+    // Margins around the pitch inside the canvas for axis labels
+    const PAD_LEFT = 54;
+    const PAD_RIGHT = 28;
+    const PAD_TOP = 34;
+    const PAD_BOTTOM = 26;
+
+    const canvas = document.getElementById("pitch-canvas");
+    const ctx = canvas.getContext("2d");
+
+    const state = {
+      x: 52.5,
+      y: 34.0,
+      isDragging: false
+    };
+
+    function getPitchRect() {
+      return {
+        left: PAD_LEFT,
+        top: PAD_TOP,
+        width: canvas.width - PAD_LEFT - PAD_RIGHT,
+        height: canvas.height - PAD_TOP - PAD_BOTTOM
+      };
+    }
+
+    function metersToCanvas(xMeters, yMeters) {
+      const rect = getPitchRect();
+      return {
+        cx: rect.left + (xMeters / PITCH_LENGTH) * rect.width,
+        cy: rect.top + (yMeters / PITCH_WIDTH) * rect.height
+      };
+    }
+
+    function canvasToMeters(clientX, clientY) {
+      const bounds = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / bounds.width;
+      const scaleY = canvas.height / bounds.height;
+
+      const canvasX = (clientX - bounds.left) * scaleX;
+      const canvasY = (clientY - bounds.top) * scaleY;
+
+      const rect = getPitchRect();
+      const rawX = ((canvasX - rect.left) / rect.width) * PITCH_LENGTH;
+      const rawY = ((canvasY - rect.top) / rect.height) * PITCH_WIDTH;
+
+      return {
+        x: Math.round(Math.min(PITCH_LENGTH, Math.max(0, rawX)) * 10) / 10,
+        y: Math.round(Math.min(PITCH_WIDTH, Math.max(0, rawY)) * 10) / 10
+      };
+    }
+
+    function classifyZone(x, y) {
+      if (x === 0 && y === 0) return "Top-left origin corner";
+      if (Math.abs(x - 52.5) < 0.3 && Math.abs(y - 34.0) < 0.3) return "Center spot";
+      const half = x < 52.5 ? "Defensive half" : "Attacking half";
+      let corridor = "central corridor";
+      if (y < 22.6) corridor = "left flank (top)";
+      else if (y > 45.4) corridor = "right flank (bottom)";
+      return `${half} · ${corridor}`;
+    }
+
+    function drawPitch() {
+      const rect = getPitchRect();
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Alternating grass stripes (14 vertical bands)
+      const stripeCount = 14;
+      const stripeWidth = rect.width / stripeCount;
+      for (let i = 0; i < stripeCount; i++) {
+        ctx.fillStyle = i % 2 === 0 ? "#162e1c" : "#1b3622";
+        ctx.fillRect(rect.left + i * stripeWidth, rect.top, stripeWidth, rect.height);
+      }
+
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.78)";
+      ctx.lineWidth = 1.6;
+
+      // Outer touchlines and goal lines
+      ctx.strokeRect(rect.left, rect.top, rect.width, rect.height);
+
+      // Halfway line and center circle (radius 9.15 m)
+      const midX = rect.left + rect.width / 2;
+      const midY = rect.top + rect.height / 2;
+      const radiusPx = (9.15 / PITCH_LENGTH) * rect.width;
+
+      ctx.beginPath();
+      ctx.moveTo(midX, rect.top);
+      ctx.lineTo(midX, rect.top + rect.height);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(midX, midY, radiusPx, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Center spot
+      ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+      ctx.beginPath();
+      ctx.arc(midX, midY, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Penalty areas (16.5 m deep, 40.32 m wide) and 6-yard boxes (5.5 m deep, 18.32 m wide)
+      const penDepth = (16.5 / PITCH_LENGTH) * rect.width;
+      const penWidth = (40.32 / PITCH_WIDTH) * rect.height;
+      const sixDepth = (5.5 / PITCH_LENGTH) * rect.width;
+      const sixWidth = (18.32 / PITCH_WIDTH) * rect.height;
+      const goalDepth = (2.0 / PITCH_LENGTH) * rect.width;
+      const goalWidth = (7.32 / PITCH_WIDTH) * rect.height;
+
+      // Left penalty & goal area
+      ctx.strokeRect(rect.left, midY - penWidth / 2, penDepth, penWidth);
+      ctx.strokeRect(rect.left, midY - sixWidth / 2, sixDepth, sixWidth);
+      ctx.strokeRect(rect.left - goalDepth, midY - goalWidth / 2, goalDepth, goalWidth);
+
+      // Right penalty & goal area
+      ctx.strokeRect(rect.left + rect.width - penDepth, midY - penWidth / 2, penDepth, penWidth);
+      ctx.strokeRect(rect.left + rect.width - sixDepth, midY - sixWidth / 2, sixDepth, sixWidth);
+      ctx.strokeRect(rect.left + rect.width, midY - goalWidth / 2, goalDepth, goalWidth);
+
+      // Penalty spots (11 m from goal lines)
+      const leftSpotX = rect.left + (11.0 / PITCH_LENGTH) * rect.width;
+      const rightSpotX = rect.left + ((PITCH_LENGTH - 11.0) / PITCH_LENGTH) * rect.width;
+      [leftSpotX, rightSpotX].forEach((sx) => {
+        ctx.beginPath();
+        ctx.arc(sx, midY, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Penalty arcs (radius 9.15 m around penalty spots, clipped outside penalty box)
+      const arcAngle = Math.acos((16.5 - 11.0) / 9.15);
+      ctx.beginPath();
+      ctx.arc(leftSpotX, midY, radiusPx, -arcAngle, arcAngle);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(rightSpotX, midY, radiusPx, Math.PI - arcAngle, Math.PI + arcAngle);
+      ctx.stroke();
+
+      // Origin ring highlight at (0, 0)
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(rect.left, rect.top, 6, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Axis labels
+      ctx.fillStyle = "#a3a3a3";
+      ctx.font = "12px ui-monospace, SFMono-Regular, Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("0.0m", rect.left, rect.top - 12);
+      ctx.fillText("52.5m", midX, rect.top - 12);
+      ctx.fillText("105.0m", rect.left + rect.width, rect.top - 12);
+
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillText("0.0m", rect.left - 10, rect.top);
+      ctx.fillText("34.0m", rect.left - 10, midY);
+      ctx.fillText("68.0m", rect.left - 10, rect.top + rect.height);
+
+      // Projection dashed lines from active point to top and left axes
+      const pos = metersToCanvas(state.x, state.y);
+      ctx.save();
+      ctx.setLineDash([5, 5]);
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+      ctx.lineWidth = 1.6;
+
+      ctx.beginPath();
+      ctx.moveTo(pos.cx, rect.top);
+      ctx.lineTo(pos.cx, pos.cy);
+      ctx.moveTo(rect.left, pos.cy);
+      ctx.lineTo(pos.cx, pos.cy);
+      ctx.stroke();
+      ctx.restore();
+
+      // Axis projection dots
+      [
+        { px: pos.cx, py: rect.top },
+        { px: rect.left, py: pos.cy }
+      ].forEach((pt) => {
+        ctx.fillStyle = "#3b82f6";
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(pt.px, pt.py, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+
+      // Active player/ball marker
+      ctx.fillStyle = "rgba(59, 130, 246, 0.28)";
+      ctx.beginPath();
+      ctx.arc(pos.cx, pos.cy, 15, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#3b82f6";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(pos.cx, pos.cy, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Floating coordinate badge next to active marker
+      const label = `(${state.x.toFixed(1)} m ; ${state.y.toFixed(1)} m)`;
+      ctx.font = "600 12px ui-monospace, SFMono-Regular, Consolas, monospace";
+      const textWidth = ctx.measureText(label).width;
+      const boxW = textWidth + 18;
+      const boxH = 26;
+      const offsetX = pos.cx + boxW + 18 > rect.left + rect.width ? -(boxW + 12) : 12;
+      const offsetY = pos.cy - boxH - 8 < rect.top ? 12 : -(boxH + 6);
+
+      ctx.fillStyle = "rgba(18, 18, 18, 0.92)";
+      ctx.strokeStyle = "#3a3a3a";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(pos.cx + offsetX, pos.cy + offsetY, boxW, boxH, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, pos.cx + offsetX + 9, pos.cy + offsetY + boxH / 2);
+    }
+
+    function updateUI() {
+      document.getElementById("val-x").textContent = `${state.x.toFixed(1)} m`;
+      document.getElementById("val-y").textContent = `${state.y.toFixed(1)} m`;
+      document.getElementById("val-zone").textContent = classifyZone(state.x, state.y);
+
+      // Inverse conversions matching football_kit/coordinates.py
+      const sbX = (state.x / PITCH_LENGTH) * 120.0;
+      const sbY = (state.y / PITCH_WIDTH) * 80.0;
+      const wyX = (state.x / PITCH_LENGTH) * 100.0;
+      const wyY = (state.y / PITCH_WIDTH) * 100.0;
+      const mtX = state.x / PITCH_LENGTH;
+      const mtY = state.y / PITCH_WIDTH;
+      const centerX = state.x - PITCH_LENGTH / 2.0;
+      const centerY = PITCH_WIDTH / 2.0 - state.y;
+
+      document.getElementById("conv-sb").textContent = `(${sbX.toFixed(1)}, ${sbY.toFixed(1)})`;
+      document.getElementById("conv-wy").textContent = `(${wyX.toFixed(1)}, ${wyY.toFixed(1)})`;
+      document.getElementById("conv-mt").textContent = `(${mtX.toFixed(3)}, ${mtY.toFixed(3)})`;
+      document.getElementById("conv-center").textContent = `(${centerX.toFixed(1)}, ${centerY.toFixed(1)})`;
+
+      drawPitch();
+    }
+
+    function handlePointer(event) {
+      const coords = canvasToMeters(event.clientX, event.clientY);
+      state.x = coords.x;
+      state.y = coords.y;
+      updateUI();
+    }
+
+    canvas.addEventListener("pointerdown", (event) => {
+      state.isDragging = true;
+      canvas.setPointerCapture(event.pointerId);
+      handlePointer(event);
+    });
+
+    canvas.addEventListener("pointermove", (event) => {
+      if (state.isDragging) {
+        handlePointer(event);
+      }
+    });
+
+    canvas.addEventListener("pointerup", (event) => {
+      state.isDragging = false;
+      canvas.releasePointerCapture(event.pointerId);
+    });
+
+    document.querySelectorAll(".preset-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.x = parseFloat(btn.dataset.x);
+        state.y = parseFloat(btn.dataset.y);
+        updateUI();
+      });
+    });
+
+    updateUI();
+  </script>
+</body>
+</html>
