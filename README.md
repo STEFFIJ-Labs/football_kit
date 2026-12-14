@@ -5,4 +5,4 @@ Modular data loaders and spatial coordinate standardization utilities (`105 × 6
 ## Interactive Pitch Coordinate Explorer
 
 Open the live browser tool directly via GitHub Pages (no installation required):
-- **[Launch Interactive 105 × 68 m Pitch Explorer](https://<STEFFIJ-Labs>.github.io/football_kit/)**
+- **[Launch Interactive 105 × 68 m Pitch Explorer](https://steffij-labs.github.io/football_kit/)**
